@@ -240,7 +240,7 @@ namespace ArmyRemake.Runtime
 
             switch (_panel)
             {
-                case LobbyPanel.MainMenu: DrawMainMenu(x, panelWidth); break;
+                case LobbyPanel.MainMenu: DrawMainMenu(x, panelWidth, height); break;
                 case LobbyPanel.NpcMenu: DrawNpcMenu(x, panelWidth); break;
                 case LobbyPanel.Shop: DrawShop(x, panelWidth, height); break;
                 case LobbyPanel.Inventory: DrawInventory(x, panelWidth, height); break;
@@ -255,13 +255,14 @@ namespace ArmyRemake.Runtime
             GUI.Label(new Rect(x + 95f, height - 68f, panelWidth - 120f, 34f), _notice, _label);
         }
 
-        private void DrawMainMenu(float x, float width)
+        private void DrawMainMenu(float x, float width, float height)
         {
             GUI.Label(new Rect(x + 110f, 82f, width - 220f, 42f), "MENU SẢNH", _title);
             string[] labels = { "Bắt đầu", "Cửa hàng", "Thông tin", "Chức năng", "Tài khoản", "Cài đặt" };
+            float rowHeight = Mathf.Min(68f, (height - 220f) / labels.Length);
             for (int i = 0; i < labels.Length; i++)
             {
-                if (!GUI.Button(new Rect(x + width * 0.5f - 180f, 145f + i * 68f, 360f, 54f), labels[i], _button)) continue;
+                if (!GUI.Button(new Rect(x + width * 0.5f - 180f, 145f + i * rowHeight, 360f, rowHeight * 0.8f), labels[i], _button)) continue;
                 switch (i)
                 {
                     case 0: OpenRole(LobbyNpcRole.Captain); break;
