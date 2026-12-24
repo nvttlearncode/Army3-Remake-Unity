@@ -20,6 +20,8 @@ namespace ArmyRemake.Runtime
         public EquipmentCatalog Catalog { get; private set; }
         public PlayerProfile Profile { get; private set; }
         public GameSettings Settings { get; private set; }
+        /// <summary>Lý do chưa lưu được tiến trình, null khi mọi thứ đã lưu.</summary>
+        public string SaveError { get; private set; }
         public GameScreen CurrentScreen { get; private set; }
 
         private void Awake()
@@ -49,6 +51,8 @@ namespace ArmyRemake.Runtime
             battle.Initialize(this, Catalog, Profile, Settings);
         }
 
+        public bool CanRetrySave => _canSave;
+
         public void SaveSettings()
         {
             ApplySettings();
@@ -75,21 +79,24 @@ namespace ArmyRemake.Runtime
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 _canSave = false;
+                SaveError = "Không đọc được file lưu. Tiến trình phiên này sẽ không được lưu.";
                 Debug.LogWarning("Không đọc được save, tiến trình phiên này sẽ không được lưu: " + exception.Message);
             }
             Profile = saved == null ? PlayerProfile.CreatePrototype(Catalog) : PlayerProfile.FromSave(saved, Catalog);
             Settings = saved?.Settings ?? new GameSettings();
         }
 
-        private void SaveProgress()
+        public void SaveProgress()
         {
             if (!_canSave) return;
             try
             {
                 _saveFile.Write(Profile.ToSave(Settings));
+                SaveError = null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
+                SaveError = "Chưa lưu được tiến trình. Hãy kiểm tra dung lượng trống rồi thử lại.";
                 Debug.LogWarning("Không ghi được save: " + exception.Message);
             }
         }
