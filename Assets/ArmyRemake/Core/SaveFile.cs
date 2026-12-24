@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 
 namespace ArmyRemake.Core
 {
@@ -28,7 +29,12 @@ namespace ArmyRemake.Core
             string directory = Path.GetDirectoryName(_path);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             string temporary = _path + ".tmp";
-            File.WriteAllText(temporary, _toJson(data));
+            byte[] bytes = new UTF8Encoding(false).GetBytes(_toJson(data));
+            using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(flushToDisk: true);
+            }
             if (File.Exists(_path)) File.Replace(temporary, _path, BackupPath);
             else File.Move(temporary, _path);
         }
