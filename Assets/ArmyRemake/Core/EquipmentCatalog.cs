@@ -43,12 +43,7 @@ namespace ArmyRemake.Core
             catalog.Add(Item("hair_ace", "Tóc át chủ bài", EquipmentSlot.Hair, "hair", 3, 11000, new StatBlock(0, 5, 1, 12), "Tăng may mắn và một ít tấn công."));
 
             catalog.Add(WeaponItem("weapon_rifle_1", "Súng trường I", 1, 9000, WeaponDefinition.TrainingRifle(), new StatBlock(0, 28, 0, 2)));
-            catalog.Add(WeaponItem("weapon_at_1", "AT I", 2, 15000, new WeaponDefinition
-            {
-                Id = "at_01", DisplayName = "AT I", BaseDamage = 230, ExplosionRadius = 2.05f,
-                MinLaunchSpeed = 8f, MaxLaunchSpeed = 22f, Gravity = 10.2f, WindFactor = 1.08f,
-                TerrainDamage = 1.25f
-            }, new StatBlock(0, 42, 0, 1)));
+            catalog.Add(WeaponItem("weapon_at_1", "AT I", 2, 15000, WeaponDefinition.AntiTank(), new StatBlock(0, 42, 0, 1)));
             catalog.Add(WeaponItem("weapon_laser_1", "Laser I", 4, 32000, WeaponDefinition.Laser(), new StatBlock(0, 55, 0, 4)));
 
             catalog.Add(Item("support_medkit", "Cứu thương", EquipmentSlot.Support, "support", 1, 4500, new StatBlock(80, 0, 0, 0), "Hồi phục trong trận; chức năng chiến đấu sẽ nối ở M1."));

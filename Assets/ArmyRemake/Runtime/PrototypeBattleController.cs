@@ -6,50 +6,62 @@ namespace ArmyRemake.Runtime
 {
     public sealed class PrototypeBattleController : MonoBehaviour
     {
-        private const float PlayerMinX = -9.6f;
-        private const float PlayerMaxX = -1.2f;
-        private const float BotX = 7.2f;
+        private const float EnergyPerTurn = 4f;
+        private const float FallSpeed = 5.5f;
+        private const int BotMaxHp = 1000;
+        private const int BotAttack = 100;
+        private const int BotDefense = 80;
+        private static readonly Color PanelColor = new(0.06f, 0.12f, 0.17f, 0.86f);
+        private static readonly Color AccentColor = new(1f, 0.76f, 0.22f);
+        private static readonly Color HealthColor = new(0.32f, 0.82f, 0.4f);
+        private static readonly Color EnemyColor = new(0.93f, 0.33f, 0.28f);
+        private static readonly Color EnergyColor = new(0.3f, 0.7f, 1f);
+        private readonly MovementEnergy _energy = new(EnergyPerTurn);
+        private readonly WeaponDefinition[] _weapons = WeaponDefinition.TrainingSet();
         private readonly TurnStateMachine _turns = new();
         private readonly System.Random _random = new(13082026);
 
         private GameFlowController _flow;
         private EquipmentCatalog _catalog;
         private PlayerProfile _profile;
+        private GameSettings _settings;
         private WeaponDefinition _weapon;
+        private WeaponDefinition _shotWeapon;
         private PrototypeAvatarView _player;
         private PrototypeAvatarView _bot;
         private DestructibleTerrainView _terrain;
         private Transform _projectile;
         private ProjectileMotion _motion;
         private Float2 _wind;
-        private int _playerHp = 1000;
-        private int _botHp = 1000;
+        private int _flightSteps;
+        private int _playerMaxHp;
+        private int _playerHp;
+        private int _botHp = BotMaxHp;
         private float _angle = 42f;
         private float _power = 0.55f;
         private bool _charging;
         private bool _chargeRising = true;
         private bool _dragAiming;
+        private bool _dragMoved;
         private Vector2 _dragOrigin;
         private string _message = "Lượt của bạn";
 
         private GUIStyle _label;
+        private GUIStyle _caption;
         private GUIStyle _button;
         private bool _initialized;
 
-        private void Awake()
+        public void Initialize(GameFlowController flow, EquipmentCatalog catalog, PlayerProfile profile, GameSettings settings)
         {
-            Application.targetFrameRate = 60;
-            Screen.orientation = ScreenOrientation.LandscapeLeft;
-        }
-
-        public void Initialize(GameFlowController flow, EquipmentCatalog catalog, PlayerProfile profile)
-        {
+            _settings = settings;
             _flow = flow;
             _catalog = catalog;
             _profile = profile;
             EquipmentDefinition equippedWeapon = profile.EquippedItem(EquipmentSlot.Weapon, catalog);
-            _weapon = equippedWeapon?.Weapon ?? WeaponDefinition.TrainingRifle();
-            _playerHp = profile.TotalStats(catalog).Health;
+            WeaponFamily family = equippedWeapon?.Weapon?.Family ?? WeaponFamily.Rifle;
+            _weapon = System.Array.Find(_weapons, weapon => weapon.Family == family);
+            _playerMaxHp = profile.TotalStats(catalog).Health;
+            _playerHp = _playerMaxHp;
             BuildWorld();
             RollWind();
             _initialized = true;
@@ -70,11 +82,12 @@ namespace ArmyRemake.Runtime
             camera.backgroundColor = new Color(0.42f, 0.78f, 0.88f);
 
             RuntimeShapes.Rectangle("DistantCity", new Vector2(0f, -0.9f), new Vector2(24f, 1.2f), new Color(0.25f, 0.52f, 0.58f), -20, transform);
-            _terrain = DestructibleTerrainView.CreatePrototype(transform);
+            _terrain = DestructibleTerrainView.Create(MapDefinition.TrainingYard(), transform);
+            MapDefinition map = _terrain.Map.Definition;
 
-            _player = BuildAvatar("Player", GroundPoint(-7.2f), new Color(0.16f, 0.48f, 0.9f), new Color(0.08f, 0.18f, 0.35f), 1);
-            _bot = BuildAvatar("TrainingBot", GroundPoint(BotX), new Color(0.38f, 0.52f, 0.2f), new Color(0.45f, 0.16f, 0.12f), -1);
-            _player.SetAim(_angle, true);
+            _player = BuildAvatar("Player", GroundPoint(map.PlayerSpawnX), new Color(0.16f, 0.48f, 0.9f), new Color(0.08f, 0.18f, 0.35f), 1);
+            _bot = BuildAvatar("TrainingBot", GroundPoint(map.BotSpawnX), new Color(0.38f, 0.52f, 0.2f), new Color(0.45f, 0.16f, 0.12f), -1);
+            RefreshAim();
             _bot.SetAim(145f, false);
         }
 
@@ -96,7 +109,15 @@ namespace ArmyRemake.Runtime
         private void Update()
         {
             if (!_initialized) return;
-            if (_turns.Phase != BattlePhase.PlayerAiming) return;
+            if (_turns.Phase != BattlePhase.PlayerAiming)
+            {
+                _player.SetMotion(false);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Alpha1)) SelectWeapon(0);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) SelectWeapon(1);
+            if (Input.GetKeyDown(KeyCode.Alpha3)) SelectWeapon(2);
 
             float movement = 0f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) movement -= 1f;
@@ -118,37 +139,11 @@ namespace ArmyRemake.Runtime
             if (_motion == null || _projectile == null) return;
             _motion.Step(Time.fixedDeltaTime);
             _projectile.position = ToUnity(_motion.Position);
+            _projectile.localRotation = Quaternion.Euler(0f, 0f, ShotEffects.Degrees(_motion));
+            ShotEffects.Trail(_shotWeapon.Family, _motion, _flightSteps++, transform);
 
-            Vector2 point = _projectile.position;
-            Float2 segmentStart = _motion.PreviousPosition;
-            Float2 segmentEnd = _motion.Position;
-            bool hitPlayer = Collision2D.SegmentCircle(
-                segmentStart,
-                segmentEnd,
-                ToCore(_player.transform.position + Vector3.up),
-                0.72f,
-                out Float2 playerHit,
-                out float playerFraction);
-            bool hitBot = Collision2D.SegmentCircle(
-                segmentStart,
-                segmentEnd,
-                ToCore(_bot.transform.position + Vector3.up),
-                0.72f,
-                out Float2 botHit,
-                out float botFraction);
-            bool hitTerrain = _terrain.TryWorldSegmentHit(
-                ToUnity(_motion.PreviousPosition),
-                point,
-                out Vector2 terrainHit);
-            bool escaped = Mathf.Abs(point.x) > 13f || point.y > 9f || _motion.ElapsedSeconds > 8f;
-            if (hitPlayer || hitBot || hitTerrain || escaped)
-            {
-                Vector2 impact = point;
-                if (hitTerrain) impact = terrainHit;
-                if (hitPlayer && (!hitBot || playerFraction <= botFraction)) impact = ToUnity(playerHit);
-                if (hitBot && (!hitPlayer || botFraction < playerFraction)) impact = ToUnity(botHit);
-                ResolveProjectile(impact, hitPlayer, hitBot);
-            }
+            ShotImpact impact = ShotSimulator.Detect(_motion, _terrain.Map, ToCore(_player.BodyCenter), ToCore(_bot.BodyCenter));
+            if (impact.Kind != ImpactKind.None) ResolveProjectile(impact);
         }
 
         private void HandlePointerAim()
@@ -157,25 +152,28 @@ namespace ArmyRemake.Runtime
             {
                 _dragAiming = true;
                 _dragOrigin = Input.mousePosition;
+                _dragMoved = false;
             }
             if (_dragAiming && Input.GetMouseButton(0))
             {
                 Vector2 delta = (Vector2)Input.mousePosition - _dragOrigin;
                 if (delta.sqrMagnitude > 36f)
                 {
-                    _angle = Mathf.Clamp(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, 8f, 82f);
-                    _power = Mathf.Clamp01(delta.magnitude / Mathf.Max(180f, Screen.height * 0.35f));
-                    _player.SetAim(_angle, true);
+                    _player.SetFacing(delta.x < 0f ? -1 : 1);
+                    _angle = Mathf.Clamp(Mathf.Atan2(delta.y, Mathf.Abs(delta.x)) * Mathf.Rad2Deg, AimLimits.MinAngle, AimLimits.MaxAngle);
+                    _power = Mathf.Clamp(delta.magnitude * _settings.DragSensitivity / Mathf.Max(180f, Screen.height * 0.35f), AimLimits.MinPower, 1f);
+                    _dragMoved = true;
+                    RefreshAim();
                 }
             }
             if (_dragAiming && Input.GetMouseButtonUp(0))
             {
                 _dragAiming = false;
-                ReleaseShot();
+                if (_dragMoved) ReleaseShot();
             }
         }
 
-        private bool PointerOverBottomControls(Vector2 screenPoint) => screenPoint.y < Screen.height * 0.2f;
+        private bool PointerOverBottomControls(Vector2 screenPoint) => screenPoint.y < Screen.height * 0.24f;
 
         private void BeginCharge()
         {
@@ -190,7 +188,7 @@ namespace ArmyRemake.Runtime
             float direction = _chargeRising ? 1f : -1f;
             _power += direction * Time.deltaTime * 0.72f;
             if (_power >= 1f) { _power = 1f; _chargeRising = false; }
-            if (_power <= 0.12f) { _power = 0.12f; _chargeRising = true; }
+            if (_power <= AimLimits.MinPower) { _power = AimLimits.MinPower; _chargeRising = true; }
         }
 
         private void ReleaseShot()
@@ -199,39 +197,35 @@ namespace ArmyRemake.Runtime
             _charging = false;
             _turns.PlayerFired();
             _player.Fire();
-            SpawnProjectile(_player.MuzzleWorldPosition, _angle, _power, _wind);
+            _dragAiming = false;
+            SpawnProjectile(_weapon, _player.MuzzleAt(PlayerWorldAngle), PlayerWorldAngle, _power);
             _message = "Đạn đang bay";
         }
 
-        private void SpawnProjectile(Vector2 origin, float angle, float power, Float2 wind)
+        private void SpawnProjectile(WeaponDefinition weapon, Vector2 origin, float angle, float power)
         {
-            _motion = new ProjectileMotion(_weapon, ToCore(origin), angle, power, wind);
-            _projectile = RuntimeShapes.Rectangle("Projectile", origin, new Vector2(0.22f, 0.22f), new Color(1f, 0.68f, 0.06f), 20).transform;
-            _projectile.SetParent(transform, true);
+            _shotWeapon = weapon;
+            _flightSteps = 0;
+            _motion = new ProjectileMotion(weapon, ToCore(origin), angle, power, _wind);
+            _projectile = ShotEffects.CreateProjectile(weapon.Family, origin, transform);
         }
 
-        private void ResolveProjectile(Vector2 impact, bool hitPlayer, bool hitBot)
+        private void ResolveProjectile(ShotImpact impact)
         {
             bool playerWasShooter = _turns.Phase == BattlePhase.PlayerProjectile;
-            StatBlock playerStats = _profile.TotalStats(_catalog);
-            int playerDamage = DamageCalculator.Calculate(
-                _weapon,
-                Vector2.Distance(impact, _player.transform.position + Vector3.up),
-                playerWasShooter ? playerStats.Attack : 100,
-                playerStats.Defense,
-                selfHit: playerWasShooter);
-            int botDamage = DamageCalculator.Calculate(
-                _weapon,
-                Vector2.Distance(impact, _bot.transform.position + Vector3.up),
-                playerWasShooter ? playerStats.Attack : 100,
-                80,
-                selfHit: !playerWasShooter);
-            if (!hitPlayer && Vector2.Distance(impact, _player.transform.position + Vector3.up) >= _weapon.ExplosionRadius) playerDamage = 0;
-            if (!hitBot && Vector2.Distance(impact, _bot.transform.position + Vector3.up) >= _weapon.ExplosionRadius) botDamage = 0;
-            _playerHp = Mathf.Max(0, _playerHp - playerDamage);
-            _botHp = Mathf.Max(0, _botHp - botDamage);
-            if (impact.x is > -11f and < 11f && impact.y < 2f)
-                _terrain.CarveWorldCircle(impact, _weapon.ExplosionRadius * _weapon.TerrainDamage);
+            if (impact.Kind != ImpactKind.Escaped)
+            {
+                StatBlock playerStats = _profile.TotalStats(_catalog);
+                int attack = playerWasShooter ? playerStats.Attack : BotAttack;
+                int playerDamage = DamageCalculator.Calculate(
+                    _shotWeapon, Float2.Distance(impact.Point, ToCore(_player.BodyCenter)), attack, playerStats.Defense, selfHit: playerWasShooter);
+                int botDamage = DamageCalculator.Calculate(
+                    _shotWeapon, Float2.Distance(impact.Point, ToCore(_bot.BodyCenter)), attack, BotDefense, selfHit: !playerWasShooter);
+                _playerHp = Mathf.Max(0, _playerHp - playerDamage);
+                _botHp = Mathf.Max(0, _botHp - botDamage);
+                _terrain.Carve(impact.Point, _shotWeapon.ExplosionRadius * _shotWeapon.TerrainDamage);
+                ShotEffects.Explode(_shotWeapon, ToUnity(impact.Point), transform);
+            }
             Destroy(_projectile.gameObject);
             _projectile = null;
             _motion = null;
@@ -259,6 +253,7 @@ namespace ArmyRemake.Runtime
                 if (!finished)
                 {
                     RollWind();
+                    _energy.Refill();
                     _message = "Lượt của bạn";
                 }
             }
@@ -267,8 +262,8 @@ namespace ArmyRemake.Runtime
 
         private IEnumerator SettleAvatar(PrototypeAvatarView avatar, bool isPlayer)
         {
-            float targetY = _terrain.SurfaceWorldY(avatar.transform.position.x);
-            if (targetY < -10f)
+            float targetY = SurfaceUnder(avatar);
+            if (targetY <= BattleMap.NoGround)
             {
                 if (isPlayer) _playerHp = 0; else _botHp = 0;
                 yield break;
@@ -277,7 +272,7 @@ namespace ArmyRemake.Runtime
             while (avatar.transform.position.y > targetY + 0.03f)
             {
                 Vector3 position = avatar.transform.position;
-                position.y = Mathf.MoveTowards(position.y, targetY, Time.deltaTime * 5.5f);
+                position.y = Mathf.MoveTowards(position.y, targetY, Time.deltaTime * FallSpeed);
                 avatar.transform.position = position;
                 yield return null;
             }
@@ -290,18 +285,23 @@ namespace ArmyRemake.Runtime
         {
             if (_turns.Phase != BattlePhase.BotThinking) return;
             _turns.BotFired();
-            AimSolution solution = BotAimSolver.FindBest(
-                _weapon,
-                ToCore(_bot.MuzzleWorldPosition),
-                ToCore(_player.transform.position + Vector3.up),
+            _bot.SetFacing(_player.transform.position.x < _bot.transform.position.x ? -1 : 1);
+            int index = BotAimSolver.ChooseWeapon(
+                _weapons,
+                _turns.Round - 1,
+                angle => ToCore(_bot.MuzzleAt(angle)),
+                ToCore(_player.BodyCenter),
                 _wind,
-                facing: -1);
-            float angle = solution.AngleDegrees + (float)(_random.NextDouble() * 2.5f - 1.25f);
-            float power = Mathf.Clamp(solution.Power + (float)(_random.NextDouble() * 0.03f - 0.015f), 0.1f, 1f);
-            _bot.SetAim(angle, true);
+                _bot.Facing,
+                Time.fixedDeltaTime,
+                _terrain.Map,
+                out AimSolution solution);
+            float shotAngle = solution.AngleDegrees + (float)(_random.NextDouble() * 2.5f - 1.25f);
+            float power = Mathf.Clamp(solution.Power + (float)(_random.NextDouble() * 0.03f - 0.015f), AimLimits.MinPower, 1f);
+            _bot.SetAim(shotAngle, true);
             _bot.Fire();
-            SpawnProjectile(_bot.MuzzleWorldPosition, angle, power, _wind);
-            _message = "Bot đã bắn";
+            SpawnProjectile(_weapons[index], _bot.MuzzleAt(shotAngle), shotAngle, power);
+            _message = "Bot bắn " + _weapons[index].DisplayName;
         }
 
         private void RollWind()
@@ -314,17 +314,31 @@ namespace ArmyRemake.Runtime
         private void MovePlayer(float amount)
         {
             if (Mathf.Approximately(amount, 0f)) { _player.SetMotion(false); return; }
-            Vector3 position = _player.transform.position;
-            position.x = Mathf.Clamp(position.x + amount, PlayerMinX, PlayerMaxX);
-            position.y = _terrain.SurfaceWorldY(position.x);
-            _player.transform.position = position;
-            _player.SetMotion(true);
+            if (_turns.Phase != BattlePhase.PlayerAiming || _charging) return;
+            Vector3 before = _player.transform.position;
+            Float2 after = _terrain.Map.Walk(ToCore(before), amount, _energy);
+            _player.transform.position = ToUnity(after);
+            _player.SetFacing(amount > 0f ? 1 : -1);
+            _player.SetMotion(!Mathf.Approximately(before.x, after.X));
+            RefreshAim();
         }
 
         private void AdjustAngle(float amount)
         {
-            _angle = Mathf.Clamp(_angle + amount, 8f, 82f);
-            _player.SetAim(_angle, true);
+            if (_turns.Phase != BattlePhase.PlayerAiming) return;
+            _angle = Mathf.Clamp(_angle + amount, AimLimits.MinAngle, AimLimits.MaxAngle);
+            RefreshAim();
+        }
+
+        private float PlayerWorldAngle => _player.Facing > 0 ? _angle : 180f - _angle;
+
+        private void RefreshAim() => _player.SetAim(PlayerWorldAngle, true);
+
+        private void SelectWeapon(int index)
+        {
+            if (_turns.Phase != BattlePhase.PlayerAiming || _charging) return;
+            _weapon = _weapons[index];
+            _message = "Đã chọn " + _weapon.DisplayName;
         }
 
         private void OnGUI()
@@ -336,15 +350,24 @@ namespace ArmyRemake.Runtime
             float width = Screen.width / scale;
             float height = Screen.height / scale;
 
-            GUI.Box(new Rect(width * 0.5f - 155f, 10f, 310f, 86f), string.Empty);
-            GUI.Label(new Rect(width * 0.5f - 145f, 16f, 290f, 28f), _message, _label);
-            GUI.Label(new Rect(width * 0.5f - 145f, 44f, 290f, 24f), $"Gió: {_wind.X:+0.0;-0.0}   Góc: {_angle:0}°   Lực: {_power * 100f:0}%", _label);
-            GUI.Label(new Rect(width * 0.5f - 145f, 66f, 290f, 22f), $"HP {_playerHp}        Vòng {_turns.Round}        Bot {_botHp}", _label);
+            DrawFighter(new Rect(14f, 10f, 270f, 58f), _profile.Name, _playerHp, _playerMaxHp, HealthColor);
+            DrawFighter(new Rect(width - 284f, 10f, 270f, 58f), "Bình nhì máy", _botHp, BotMaxHp, EnemyColor);
+            Fill(new Rect(width * 0.5f - 190f, 10f, 380f, 58f), PanelColor);
+            GUI.Label(new Rect(width * 0.5f - 185f, 12f, 370f, 28f), $"Vòng {_turns.Round} · {_message}", _label);
+            GUI.Label(new Rect(width * 0.5f - 185f, 39f, 370f, 26f), $"Gió {WindText()}    Góc {_angle:0}°    Lực {_power * 100f:0}%", _label);
 
             if (_turns.Phase == BattlePhase.Finished && GUI.Button(new Rect(width * 0.5f - 105f, 108f, 210f, 58f), "TRỞ VỀ SẢNH", _button))
             {
                 _flow.ShowLobby();
                 return;
+            }
+
+            Fill(new Rect(0f, height - 160f, width, 160f), PanelColor);
+            for (int i = 0; i < _weapons.Length; i++)
+            {
+                var slot = new Rect(width * 0.5f - 285f + i * 192f, height - 152f, 186f, 48f);
+                if (_weapons[i] == _weapon) Fill(new Rect(width * 0.5f - 288f + i * 192f, height - 155f, 192f, 54f), AccentColor);
+                if (GUI.Button(slot, $"{i + 1}. {FamilyName(_weapons[i].Family)}", _button)) SelectWeapon(i);
             }
 
             float y = height - 84f;
@@ -354,9 +377,46 @@ namespace ArmyRemake.Runtime
             if (GUI.RepeatButton(new Rect(width - 176f, y, 64f, 64f), "↘", _button)) AdjustAngle(-Time.deltaTime * 40f);
             if (GUI.Button(new Rect(width - 104f, y - 8f, 86f, 76f), "BẮN", _button)) ReleaseShot();
 
-            GUI.Box(new Rect(190f, height - 42f, width - 410f, 18f), string.Empty);
-            GUI.Box(new Rect(194f, height - 38f, (width - 418f) * _power, 10f), string.Empty);
+            float barWidth = width - 540f;
+            DrawBar(new Rect(270f, height - 88f, barWidth, 24f), "Lực", _power, AccentColor);
+            DrawBar(new Rect(270f, height - 48f, barWidth, 24f), "Năng lượng", _energy.Remaining / _energy.Max, EnergyColor);
         }
+
+        private void DrawFighter(Rect panel, string name, int hp, int maxHp, Color color)
+        {
+            Fill(panel, PanelColor);
+            GUI.Label(new Rect(panel.x + 8f, panel.y + 2f, panel.width - 16f, 26f), $"{name}   {hp}/{maxHp}", _label);
+            Meter(new Rect(panel.x + 10f, panel.y + 34f, panel.width - 20f, 14f), hp / (float)maxHp, color);
+        }
+
+        private void DrawBar(Rect rect, string caption, float ratio, Color color)
+        {
+            GUI.Label(new Rect(rect.x - 96f, rect.y - 2f, 92f, rect.height + 4f), caption, _caption);
+            Meter(rect, ratio, color);
+        }
+
+        private static void Meter(Rect rect, float ratio, Color color)
+        {
+            Fill(rect, new Color(0f, 0f, 0f, 0.55f));
+            Fill(new Rect(rect.x + 2f, rect.y + 2f, (rect.width - 4f) * Mathf.Clamp01(ratio), rect.height - 4f), color);
+        }
+
+        private static void Fill(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private string WindText() => Mathf.Abs(_wind.X) < 0.05f ? "lặng" : $"{(_wind.X > 0f ? "→" : "←")} {Mathf.Abs(_wind.X):0.0}";
+
+        private static string FamilyName(WeaponFamily family) => family switch
+        {
+            WeaponFamily.AntiTank => "AT",
+            WeaponFamily.Laser => "Laser",
+            _ => "Súng trường"
+        };
 
         private void EnsureStyles()
         {
@@ -368,6 +428,7 @@ namespace ArmyRemake.Runtime
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = Color.white }
             };
+            _caption = new GUIStyle(_label) { fontSize = 14 };
             _button = new GUIStyle(GUI.skin.button)
             {
                 fontSize = 20,
@@ -378,6 +439,8 @@ namespace ArmyRemake.Runtime
 
         private static Float2 ToCore(Vector2 value) => new(value.x, value.y);
         private static Vector2 ToUnity(Float2 value) => new(value.X, value.Y);
-        private Vector2 GroundPoint(float x) => new(x, _terrain.SurfaceWorldY(x));
+        private Vector2 GroundPoint(float x) => new(x, _terrain.Map.SurfaceY(x));
+        private float SurfaceUnder(PrototypeAvatarView avatar) =>
+            _terrain.Map.SurfaceY(avatar.transform.position.x, avatar.transform.position.y + 0.1f);
     }
 }

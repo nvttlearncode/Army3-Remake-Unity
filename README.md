@@ -31,7 +31,8 @@ build APK Android. APK debug được xuất vào `Builds/Android`.
 
 - Sảnh: `A/D` hoặc phím trái/phải để đi dọc con đường; `E` để gặp NPC gần nhất.
 - Có thể dùng nút cảm ứng hoặc chạm trực tiếp tên của một trong bốn NPC.
-- `A/D`: di chuyển.
+- `A/D`: di chuyển và quay mặt, tối đa 4 đơn vị mỗi lượt theo thanh năng lượng.
+- `1/2/3`: chọn Súng trường, AT hoặc Laser.
 - `W/S`: chỉnh góc.
 - Giữ/thả `Space`: nạp lực và bắn.
 - Chuột/cảm ứng: kéo từ nhân vật theo hướng bắn rồi thả.
@@ -40,6 +41,10 @@ build APK Android. APK debug được xuất vào `Builds/Android`.
 Sảnh hiện có Quân nhu, Tình báo, Đội trưởng và Đại úy cùng cây menu mua đồ,
 hành trang, trang bị, thông tin, tiềm năng, luyện tập, nâng cấp và ghép ngọc.
 Chi tiết nằm trong `Documentation/LOBBY_DESIGN.md`.
+
+Tiến trình và cài đặt tự lưu vào `save.json` trong `Application.persistentDataPath`
+sau mỗi thay đổi. Bản liền trước giữ ở `save.json.bak`; file hỏng được giữ lại ở
+`save.json.bad`. Muốn chơi lại từ đầu thì xóa cả `save.json` và `save.json.bak`.
 
 ## Nguyên tắc kiến trúc
 

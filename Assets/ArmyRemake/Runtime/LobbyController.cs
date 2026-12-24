@@ -16,7 +16,8 @@ namespace ArmyRemake.Runtime
         Missions,
         Battle,
         Upgrade,
-        GemFusion
+        GemFusion,
+        Settings
     }
 
     public sealed class LobbyController : MonoBehaviour
@@ -29,6 +30,7 @@ namespace ArmyRemake.Runtime
         private GameFlowController _flow;
         private EquipmentCatalog _catalog;
         private PlayerProfile _profile;
+        private GameSettings _settings;
         private Camera _camera;
         private PrototypeAvatarView _player;
         private LobbyPanel _panel;
@@ -43,8 +45,9 @@ namespace ArmyRemake.Runtime
         private bool _initialized;
         private bool _transitioning;
 
-        public void Initialize(GameFlowController flow, EquipmentCatalog catalog, PlayerProfile profile)
+        public void Initialize(GameFlowController flow, EquipmentCatalog catalog, PlayerProfile profile, GameSettings settings)
         {
+            _settings = settings;
             _flow = flow;
             _catalog = catalog;
             _profile = profile;
@@ -238,6 +241,7 @@ namespace ArmyRemake.Runtime
                 case LobbyPanel.Battle: DrawBattleMenu(x, panelWidth); break;
                 case LobbyPanel.Upgrade: DrawUpgrade(x, panelWidth, height); break;
                 case LobbyPanel.GemFusion: DrawGemFusion(x, panelWidth); break;
+                case LobbyPanel.Settings: DrawSettings(x, panelWidth); break;
             }
             GUI.Label(new Rect(x + 95f, height - 68f, panelWidth - 120f, 34f), _notice, _label);
         }
@@ -245,7 +249,7 @@ namespace ArmyRemake.Runtime
         private void DrawMainMenu(float x, float width)
         {
             GUI.Label(new Rect(x + 110f, 82f, width - 220f, 42f), "MENU SẢNH", _title);
-            string[] labels = { "Bắt đầu", "Cửa hàng", "Thông tin", "Chức năng", "Tài khoản" };
+            string[] labels = { "Bắt đầu", "Cửa hàng", "Thông tin", "Chức năng", "Tài khoản", "Cài đặt" };
             for (int i = 0; i < labels.Length; i++)
             {
                 if (!GUI.Button(new Rect(x + width * 0.5f - 180f, 145f + i * 68f, 360f, 54f), labels[i], _button)) continue;
@@ -256,6 +260,7 @@ namespace ArmyRemake.Runtime
                     case 2: _panel = LobbyPanel.Profile; break;
                     case 3: OpenRole(LobbyNpcRole.Adjutant); break;
                     case 4: _panel = LobbyPanel.Profile; break;
+                    case 5: _panel = LobbyPanel.Settings; break;
                 }
             }
         }
@@ -340,7 +345,7 @@ namespace ArmyRemake.Runtime
         {
             GUI.Label(new Rect(x + 100f, 80f, width - 200f, 40f), "NHIỆM VỤ", _title);
             GUI.Label(new Rect(x + 90f, 155f, width - 180f, 230f),
-                "• Hoàn thành một trận luyện tập.\n• Mua một món tại Quân nhu.\n• Nâng một trang bị lên +1.\n\nTiến trình nhiệm vụ và phần thưởng sẽ được lưu offline ở mốc save-data.", _label);
+                "• Hoàn thành một trận luyện tập.\n• Mua một món tại Quân nhu.\n• Nâng một trang bị lên +1.\n\nTiến trình nhiệm vụ và phần thưởng chưa mở.", _label);
         }
 
         private void DrawBattleMenu(float x, float width)
@@ -348,7 +353,7 @@ namespace ArmyRemake.Runtime
             GUI.Label(new Rect(x + 100f, 80f, width - 200f, 40f), "ĐỘI TRƯỞNG", _title);
             if (GUI.Button(new Rect(x + width * 0.5f - 220f, 160f, 440f, 64f), "LUYỆN TẬP", _button)) StartTraining();
             if (GUI.Button(new Rect(x + width * 0.5f - 220f, 242f, 440f, 64f), "CHIẾN ĐẤU — chưa mở", _button)) _notice = "Chế độ nhiều bot sẽ được mở sau vertical slice luyện tập.";
-            if (GUI.Button(new Rect(x + width * 0.5f - 220f, 324f, 440f, 64f), "HƯỚNG DẪN", _button)) _notice = "A/D di chuyển, W/S chỉnh góc, giữ/thả Space để bắn.";
+            if (GUI.Button(new Rect(x + width * 0.5f - 220f, 324f, 440f, 64f), "HƯỚNG DẪN", _button)) _notice = "A/D di chuyển, W/S chỉnh góc, giữ/thả Space để bắn, 1/2/3 đổi súng.";
         }
 
         private void DrawUpgrade(float x, float width, float height)
@@ -374,6 +379,26 @@ namespace ArmyRemake.Runtime
             GUI.Label(new Rect(x + width * 0.5f - 220f, 175f, 440f, 115f),
                 $"Mảnh ngọc: {_profile.GemFragments}\nNgọc hiện tại: cấp {_profile.FusedGemLevel}\nMay mắn cộng thêm: {_profile.FusedGemLevel * 3}", _label);
             if (GUI.Button(new Rect(x + width * 0.5f - 150f, 305f, 300f, 54f), "GHÉP NGỌC", _button)) _profile.TryFuseGem(out _notice);
+        }
+
+        private void DrawSettings(float x, float width)
+        {
+            GUI.Label(new Rect(x + 100f, 80f, width - 200f, 40f), "CÀI ĐẶT", _title);
+            float left = x + width * 0.5f - 220f;
+            if (GUI.Button(new Rect(left, 160f, 440f, 64f), $"Tốc độ khung hình: {_settings.TargetFrameRate}", _button))
+            {
+                _settings.TargetFrameRate = _settings.TargetFrameRate == 60 ? 30 : 60;
+                _flow.SaveSettings();
+            }
+            GUI.Label(new Rect(left + 90f, 242f, 260f, 64f), $"Độ nhạy kéo bắn: {_settings.DragSensitivity * 100f:0}%", _label);
+            if (GUI.Button(new Rect(left, 242f, 80f, 64f), "−", _button)) ChangeSensitivity(-0.25f);
+            if (GUI.Button(new Rect(left + 360f, 242f, 80f, 64f), "+", _button)) ChangeSensitivity(0.25f);
+        }
+
+        private void ChangeSensitivity(float amount)
+        {
+            _settings.DragSensitivity += amount;
+            _flow.SaveSettings();
         }
 
         private void DrawItemDetail(float x, float y, float width, EquipmentDefinition item)
@@ -410,7 +435,7 @@ namespace ArmyRemake.Runtime
                 case LobbyNpcRole.Captain:
                     _panel = LobbyPanel.Battle;
                     if (option == 1) StartTraining();
-                    else if (option == 2) _notice = "A/D di chuyển, W/S chỉnh góc, giữ/thả Space để bắn.";
+                    else if (option == 2) _notice = "A/D di chuyển, W/S chỉnh góc, giữ/thả Space để bắn, 1/2/3 đổi súng.";
                     break;
                 case LobbyNpcRole.Adjutant:
                     _panel = option switch { 0 => LobbyPanel.Inventory, 1 => LobbyPanel.Inventory, 2 => LobbyPanel.Upgrade, _ => LobbyPanel.GemFusion };
@@ -426,7 +451,8 @@ namespace ArmyRemake.Runtime
 
         private void Back()
         {
-            if (_panel is LobbyPanel.Shop or LobbyPanel.Inventory or LobbyPanel.Profile or LobbyPanel.Potential or LobbyPanel.Missions or LobbyPanel.Battle or LobbyPanel.Upgrade or LobbyPanel.GemFusion)
+            if (_panel == LobbyPanel.Settings) _panel = LobbyPanel.MainMenu;
+            else if (_panel is LobbyPanel.Shop or LobbyPanel.Inventory or LobbyPanel.Profile or LobbyPanel.Potential or LobbyPanel.Missions or LobbyPanel.Battle or LobbyPanel.Upgrade or LobbyPanel.GemFusion)
                 _panel = _activeNpc == null ? LobbyPanel.MainMenu : LobbyPanel.NpcMenu;
             else _panel = LobbyPanel.None;
         }

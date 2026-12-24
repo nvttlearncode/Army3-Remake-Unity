@@ -23,3 +23,5 @@ sysinfo.txt
 # Keep the standalone validation project, which is authored by hand.
 !Tools/CoreValidation/CoreValidation.csproj
 !Tools/RuntimeCompileCheck/RuntimeCompileCheck.csproj
+
+Tools/**/bin/

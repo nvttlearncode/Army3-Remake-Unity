@@ -21,6 +21,9 @@ namespace ArmyRemake.Core
         public IReadOnlyDictionary<string, int> Inventory => _inventory;
         public IReadOnlyDictionary<EquipmentSlot, string> Equipped => _equipped;
 
+        /// <summary>Phát sau mỗi thay đổi cần lưu.</summary>
+        public event Action Changed;
+
         public bool Owns(string itemId) => itemId != null && _inventory.TryGetValue(itemId, out int count) && count > 0;
 
         public bool TryBuy(EquipmentDefinition item, out string message)
@@ -39,6 +42,7 @@ namespace ArmyRemake.Core
             }
             _inventory[item.Id] = Owns(item.Id) ? _inventory[item.Id] + 1 : 1;
             message = "Đã mua " + item.DisplayName + ".";
+            Changed?.Invoke();
             return true;
         }
 
@@ -47,6 +51,7 @@ namespace ArmyRemake.Core
             if (item == null || !Owns(item.Id)) { message = "Bạn chưa sở hữu vật phẩm này."; return false; }
             _equipped[item.Slot] = item.Id;
             message = "Đã trang bị " + item.DisplayName + ".";
+            Changed?.Invoke();
             return true;
         }
 
@@ -77,6 +82,7 @@ namespace ArmyRemake.Core
             Gold -= cost;
             _upgradeLevels[item.Id] = current + 1;
             message = $"{item.DisplayName} đã nâng lên +{current + 1}.";
+            Changed?.Invoke();
             return true;
         }
 
@@ -90,6 +96,7 @@ namespace ArmyRemake.Core
             Gold -= goldCost;
             FusedGemLevel++;
             message = $"Đã ghép ngọc cấp {FusedGemLevel}; May mắn +{FusedGemLevel * 3}.";
+            Changed?.Invoke();
             return true;
         }
 
@@ -108,6 +115,7 @@ namespace ArmyRemake.Core
             BaseStats = next;
             PotentialPoints--;
             message = "Đã cộng điểm tiềm năng.";
+            Changed?.Invoke();
             return true;
         }
 
@@ -122,6 +130,54 @@ namespace ArmyRemake.Core
                 profile._inventory[id] = 1;
                 profile._equipped[item.Slot] = id;
             }
+            return profile;
+        }
+
+        public SaveData ToSave(GameSettings settings)
+        {
+            var data = new SaveData
+            {
+                Version = SaveData.CurrentVersion,
+                Name = Name,
+                Level = Level,
+                Experience = Experience,
+                Gold = Gold,
+                Gems = Gems,
+                PotentialPoints = PotentialPoints,
+                GemFragments = GemFragments,
+                FusedGemLevel = FusedGemLevel,
+                BaseStats = BaseStats,
+                Settings = settings ?? new GameSettings()
+            };
+            foreach (KeyValuePair<string, int> owned in _inventory)
+                data.Items.Add(new SavedItem { Id = owned.Key, Count = owned.Value, UpgradeLevel = UpgradeLevel(owned.Key) });
+            data.Equipped.AddRange(_equipped.Values);
+            return data;
+        }
+
+        /// <summary>Vật phẩm không còn trong catalog bị bỏ qua, số âm được đưa về 0.</summary>
+        public static PlayerProfile FromSave(SaveData data, EquipmentCatalog catalog)
+        {
+            var profile = new PlayerProfile
+            {
+                Level = Math.Max(1, data.Level),
+                Experience = Math.Max(0, data.Experience),
+                Gold = Math.Max(0, data.Gold),
+                Gems = Math.Max(0, data.Gems),
+                PotentialPoints = Math.Max(0, data.PotentialPoints),
+                GemFragments = Math.Max(0, data.GemFragments),
+                FusedGemLevel = Math.Max(0, data.FusedGemLevel)
+            };
+            if (!string.IsNullOrWhiteSpace(data.Name)) profile.Name = data.Name;
+            if (data.BaseStats.Health > 0) profile.BaseStats = data.BaseStats;
+            foreach (SavedItem saved in data.Items ?? new List<SavedItem>())
+            {
+                if (saved == null || saved.Count <= 0 || catalog.Find(saved.Id) == null) continue;
+                profile._inventory[saved.Id] = saved.Count;
+                if (saved.UpgradeLevel > 0) profile._upgradeLevels[saved.Id] = Math.Min(10, saved.UpgradeLevel);
+            }
+            foreach (string id in data.Equipped ?? new List<string>())
+                if (profile.Owns(id)) profile._equipped[catalog.Find(id).Slot] = id;
             return profile;
         }
 

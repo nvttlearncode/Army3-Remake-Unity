@@ -2,11 +2,19 @@ using System;
 
 namespace ArmyRemake.Core
 {
+    public enum WeaponFamily
+    {
+        Rifle,
+        AntiTank,
+        Laser
+    }
+
     [Serializable]
     public sealed class WeaponDefinition
     {
         public string Id = "rifle_01";
         public string DisplayName = "Súng trường I";
+        public WeaponFamily Family = WeaponFamily.Rifle;
         public int BaseDamage = 180;
         public float ExplosionRadius = 1.6f;
         public float MinLaunchSpeed = 8f;
@@ -42,10 +50,29 @@ namespace ArmyRemake.Core
             TerrainDamage = 0.8f
         };
 
+        /// <summary>Đạn nặng, bay vòng cao, nổ rộng và phá nhiều đất.</summary>
+        public static WeaponDefinition AntiTank() => new()
+        {
+            Id = "at_01",
+            DisplayName = "AT I",
+            Family = WeaponFamily.AntiTank,
+            BaseDamage = 230,
+            ExplosionRadius = 2.05f,
+            MinLaunchSpeed = 8f,
+            MaxLaunchSpeed = 22f,
+            Gravity = 10.2f,
+            WindFactor = 1.08f,
+            TerrainDamage = 1.25f
+        };
+
+        /// <summary>Ba súng của chế độ luyện tập.</summary>
+        public static WeaponDefinition[] TrainingSet() => new[] { TrainingRifle(), AntiTank(), Laser() };
+
         public static WeaponDefinition Laser() => new()
         {
             Id = "laser",
             DisplayName = "Laser",
+            Family = WeaponFamily.Laser,
             BaseDamage = 225,
             ExplosionRadius = 1.1f,
             MinLaunchSpeed = 22f,

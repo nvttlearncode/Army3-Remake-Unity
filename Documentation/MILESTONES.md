@@ -15,12 +15,13 @@
 - [x] Luồng sảnh -> luyện tập -> kết thúc -> trở về sảnh.
 - [x] Sảnh cuộn ngang dạng con đường và bốn NPC chức năng.
 - [x] Catalog trang bị, kho, mua/mặc, nâng cấp và ghép ngọc bản đầu.
-- Một map hoàn chỉnh có nhiều vật cản.
-- Di chuyển có giới hạn năng lượng.
-- UI góc/lực/gió/HP theo phong cách mới thống nhất.
-- Ba súng: AT, Rifle, Laser; quỹ đạo và VFX riêng.
-- Bot biết chọn góc/lực và hoàn thành lượt ổn định.
-- Save setting và tiến trình offline.
+- [x] Một map hoàn chỉnh có nhiều vật cản.
+- [x] Di chuyển có giới hạn năng lượng.
+- [x] UI góc/lực/gió/HP theo phong cách mới thống nhất.
+- [x] Ba súng: AT, Rifle, Laser; quỹ đạo và VFX riêng.
+- [x] Bot biết chọn góc/lực và hoàn thành lượt ổn định.
+- [x] Save setting và tiến trình offline.
+- [ ] Mở trong Unity Editor để duyệt hình ảnh, cảm giác điều khiển và hiệu năng trên Android.
 
 ## M2 — Nhân vật và trang bị
 
