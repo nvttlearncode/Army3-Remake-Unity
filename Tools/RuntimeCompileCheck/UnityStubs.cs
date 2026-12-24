@@ -33,6 +33,7 @@ namespace UnityEngine
         public string tag;
         public Transform transform { get; } = new();
         public GameObject(string name = "") { this.name = name; transform.gameObject = this; }
+        public T GetComponent<T>() where T : Component, new() => new() { gameObject = this, transform = transform };
         public T AddComponent<T>() where T : Component, new() => new() { gameObject = this, transform = transform };
     }
 
@@ -61,6 +62,7 @@ namespace UnityEngine
         public string name;
         public FilterMode filterMode;
         public TextureWrapMode wrapMode;
+        public static Texture2D whiteTexture => null;
         public Texture2D(int width, int height, TextureFormat format, bool mipChain) { }
         public void SetPixel(int x, int y, Color color) { }
         public void SetPixels32(Color32[] colors) { }
@@ -84,7 +86,7 @@ namespace UnityEngine
     public enum FilterMode { Point }
     public enum TextureWrapMode { Clamp }
     public enum ScreenOrientation { LandscapeLeft }
-    public enum KeyCode { A, D, E, W, S, LeftArrow, RightArrow, UpArrow, DownArrow, Space }
+    public enum KeyCode { A, D, E, W, S, LeftArrow, RightArrow, UpArrow, DownArrow, Space, Alpha1, Alpha2, Alpha3 }
     public enum TextAnchor { MiddleCenter }
     public enum FontStyle { Bold }
 
@@ -130,7 +132,8 @@ namespace UnityEngine
 
     public readonly struct Rect
     {
-        public Rect(float x, float y, float width, float height) { }
+        public readonly float x, y, width, height;
+        public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
     }
 
     public readonly struct Matrix4x4
@@ -141,6 +144,8 @@ namespace UnityEngine
     public static class Mathf
     {
         public const float Rad2Deg = 57.29578f;
+        public const float Deg2Rad = 0.01745329f;
+        public static float Cos(float value) => MathF.Cos(value);
         public static float Sin(float value) => MathF.Sin(value);
         public static float Lerp(float a, float b, float t) => a + (b - a) * t;
         public static float MoveTowards(float current, float target, float maxDelta) => target;
@@ -160,7 +165,7 @@ namespace UnityEngine
     {
         public static float time => 0f;
         public static float deltaTime => 1f / 60f;
-        public static float fixedDeltaTime => 1f / 60f;
+        public static float fixedDeltaTime { get; set; } = 1f / 60f;
     }
 
     public static class Input
@@ -174,7 +179,14 @@ namespace UnityEngine
         public static bool GetMouseButtonUp(int button) => false;
     }
 
-    public static class Application { public static int targetFrameRate; public static bool isPlaying => false; }
+    public static class Debug { public static void LogWarning(object message) { } }
+    public static class QualitySettings { public static int vSyncCount; }
+    public static class JsonUtility
+    {
+        public static string ToJson(object value, bool prettyPrint) => string.Empty;
+        public static T FromJson<T>(string json) => default;
+    }
+    public static class Application { public static int targetFrameRate; public static string persistentDataPath => string.Empty; public static bool isPlaying => false; }
     public static class Screen { public static int width => 1280; public static int height => 720; public static ScreenOrientation orientation; }
     public sealed class WaitForSeconds { public WaitForSeconds(float seconds) { } }
 
@@ -192,6 +204,8 @@ namespace UnityEngine
     public static class GUI
     {
         public static Matrix4x4 matrix;
+        public static Color color;
+        public static void DrawTexture(Rect rect, Texture2D texture) { }
         public static GUISkin skin { get; } = new();
         public static void Box(Rect rect, string text) { }
         public static void Label(Rect rect, string text, GUIStyle style) { }

@@ -15,9 +15,18 @@ namespace ArmyRemake.Runtime
         private float _recoil;
         private int _facing = 1;
 
-        public Vector2 MuzzleWorldPosition => _weaponPivot == null
-            ? transform.position
-            : _weaponPivot.TransformPoint(new Vector3(1.25f, 0f, 0f));
+        public int Facing => _facing;
+        public Vector2 BodyCenter => transform.position + Vector3.up;
+
+        /// <summary>Đầu nòng ứng với góc bắn, không phụ thuộc khung hình hay hoạt ảnh giật.</summary>
+        public Vector2 MuzzleAt(float worldDegrees)
+        {
+            float radians = worldDegrees * Mathf.Deg2Rad;
+            Vector3 root = transform.position;
+            return new Vector2(
+                root.x + 0.2f * _facing + 1.25f * Mathf.Cos(radians),
+                root.y + 1f + 1.25f * Mathf.Sin(radians));
+        }
 
         public void Build(Color uniform, Color accent, int facing)
         {
