@@ -1,0 +1,6 @@
+{
+  "name": "ArmyRemake.Core",
+  "rootNamespace": "ArmyRemake.Core",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

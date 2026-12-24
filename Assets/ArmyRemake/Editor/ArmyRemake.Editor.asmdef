@@ -1,0 +1,12 @@
+{
+  "name": "ArmyRemake.Editor",
+  "rootNamespace": "ArmyRemake.Editor",
+  "references": [
+    "ArmyRemake.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}
+

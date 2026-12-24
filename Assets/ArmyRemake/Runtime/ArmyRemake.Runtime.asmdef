@@ -1,0 +1,9 @@
+{
+  "name": "ArmyRemake.Runtime",
+  "rootNamespace": "ArmyRemake.Runtime",
+  "references": [
+    "ArmyRemake.Core"
+  ],
+  "autoReferenced": true
+}
+
