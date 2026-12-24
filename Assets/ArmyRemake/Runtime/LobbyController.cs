@@ -182,7 +182,6 @@ namespace ArmyRemake.Runtime
             float height = Screen.height / scale;
 
             DrawTopBar(width);
-            DrawSaveError(width);
             if (_panel == LobbyPanel.None)
             {
                 DrawWorldNpcButtons(scale, height);
@@ -197,17 +196,20 @@ namespace ArmyRemake.Runtime
         private void DrawTopBar(float width)
         {
             GUI.Box(new Rect(0f, 0f, width, 54f), string.Empty);
-            GUI.Label(new Rect(18f, 8f, 240f, 36f), $"Lv {_profile.Level}  {_profile.Name}", _label);
-            GUI.Label(new Rect(width * 0.5f - 190f, 8f, 380f, 36f), $"Xu {_profile.Gold:N0}       Ngọc {_profile.Gems:N0}", _label);
+            if (_flow.SaveError != null) DrawSaveError(width);
+            else
+            {
+                GUI.Label(new Rect(18f, 8f, 240f, 36f), $"Lv {_profile.Level}  {_profile.Name}", _label);
+                GUI.Label(new Rect(width * 0.5f - 190f, 8f, 380f, 36f), $"Xu {_profile.Gold:N0}       Ngọc {_profile.Gems:N0}", _label);
+            }
             if (GUI.Button(new Rect(width - 74f, 7f, 58f, 40f), "☰", _button)) _panel = LobbyPanel.MainMenu;
         }
 
         private void DrawSaveError(float width)
         {
-            if (_flow.SaveError == null) return;
-            GUI.Box(new Rect(width * 0.5f - 400f, 56f, 800f, 44f), string.Empty);
-            GUI.Label(new Rect(width * 0.5f - 390f, 60f, _flow.CanRetrySave ? 650f : 780f, 36f), _flow.SaveError, _label);
-            if (_flow.CanRetrySave && GUI.Button(new Rect(width * 0.5f + 270f, 60f, 120f, 36f), "LƯU LẠI", _smallButton)) _flow.SaveProgress();
+            float textWidth = width - (_flow.CanRetrySave ? 232f : 102f);
+            GUI.Label(new Rect(18f, 8f, textWidth, 36f), _flow.SaveError, _label);
+            if (_flow.CanRetrySave && GUI.Button(new Rect(width - 204f, 7f, 120f, 40f), "LƯU LẠI", _smallButton)) _flow.SaveProgress();
         }
 
         private void DrawWorldNpcButtons(float scale, float height)
