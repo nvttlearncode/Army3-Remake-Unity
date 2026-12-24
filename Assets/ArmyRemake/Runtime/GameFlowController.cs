@@ -62,6 +62,7 @@ namespace ArmyRemake.Runtime
         private void ApplySettings()
         {
             Settings.Normalize();
+            QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = Settings.TargetFrameRate;
         }
 

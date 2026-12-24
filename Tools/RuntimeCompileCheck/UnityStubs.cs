@@ -180,6 +180,7 @@ namespace UnityEngine
     }
 
     public static class Debug { public static void LogWarning(object message) { } }
+    public static class QualitySettings { public static int vSyncCount; }
     public static class JsonUtility
     {
         public static string ToJson(object value, bool prettyPrint) => string.Empty;
